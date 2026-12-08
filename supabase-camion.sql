@@ -8,6 +8,8 @@ create table if not exists public.camion_push_subs (
   sub jsonb not null,
   created_at timestamptz not null default now()
 );
+alter table public.camion_push_subs add column if not exists remind_at text not null default '06:45';
+alter table public.camion_push_subs add column if not exists last_sent date;
 alter table public.camion_push_subs enable row level security;
 drop policy if exists "camion abonnements: lecture" on public.camion_push_subs;
 drop policy if exists "camion abonnements: ajout" on public.camion_push_subs;
@@ -29,18 +31,12 @@ create table if not exists public.camion_push_config (
 alter table public.camion_push_config enable row level security;
 revoke all on public.camion_push_config from anon, authenticated;
 
--- 3) Le réveil : lundi au vendredi, 6h45 heure de Paris (deux lignes pour l'heure d'hiver et l'heure d'été)
+-- 3) Le réveil : toutes les 5 minutes, la fonction envoie le rappel aux téléphones
+--    dont l'heure choisie dans l'appli est arrivée (du lundi au vendredi, une fois par jour)
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
-select cron.unschedule(jobname) from cron.job where jobname in ('camion-rappel-hiver','camion-rappel-ete');
-select cron.schedule('camion-rappel-hiver', '45 5 * * 1-5', $$
-  select net.http_post(
-    url := 'https://oazgpzpjdtpekgpyqtnr.supabase.co/functions/v1/Camion-rappel?action=cron',
-    headers := jsonb_build_object('Content-Type','application/json','x-cron-token',(select cron_token from public.camion_push_config where id = 1)),
-    body := '{}'::jsonb
-  );
-$$);
-select cron.schedule('camion-rappel-ete', '45 4 * * 1-5', $$
+select cron.unschedule(jobname) from cron.job where jobname in ('camion-rappel-hiver','camion-rappel-ete','camion-rappel');
+select cron.schedule('camion-rappel', '*/5 * * * *', $$
   select net.http_post(
     url := 'https://oazgpzpjdtpekgpyqtnr.supabase.co/functions/v1/Camion-rappel?action=cron',
     headers := jsonb_build_object('Content-Type','application/json','x-cron-token',(select cron_token from public.camion_push_config where id = 1)),

@@ -1,4 +1,4 @@
-// Fonction Supabase « Camion-rappel » : envoie la notification du matin.
+// Fonction Supabase « Camion-rappel » : envoie la notification du matin, à l'heure choisie dans l'appli.
 // À coller dans Supabase > Edge Functions, puis désactiver « Verify JWT » dans ses réglages.
 // Aucune clé secrète ici : la fonction crée ses propres clés au premier usage
 // et les garde dans la table privée camion_push_config. Elle parle directement
@@ -43,20 +43,19 @@ async function message(userId: string) {
   return { title: n === 1 ? "1 chose manque dans le camion" : n + " choses manquent dans le camion", body: parts.join("\n") };
 }
 
-async function sendTo(userId: string | null) {
+type Sub = { endpoint: string; user_id: string; sub: unknown };
+async function sendTo(subs: Sub[], markSent: string | null) {
   const cfg = await config();
   webpush.setVapidDetails("https://jorissou.github.io/Camion-/", cfg.public_key, cfg.private_key);
-  const subs = userId
-    ? await sql`select endpoint, user_id::text as user_id, sub from public.camion_push_subs where user_id = ${userId}`
-    : await sql`select endpoint, user_id::text as user_id, sub from public.camion_push_subs`;
   const cache = new Map<string, { title: string; body: string }>();
   let sent = 0;
   const errors: string[] = [];
   for (const s of subs) {
     if (!cache.has(s.user_id)) cache.set(s.user_id, await message(s.user_id));
     try {
-      await webpush.sendNotification(s.sub, JSON.stringify(cache.get(s.user_id)), { TTL: 6 * 3600 });
+      await webpush.sendNotification(s.sub as any, JSON.stringify(cache.get(s.user_id)), { TTL: 6 * 3600 });
       sent++;
+      if (markSent) await sql`update public.camion_push_subs set last_sent = ${markSent} where endpoint = ${s.endpoint}`;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
       if (code === 404 || code === 410) await sql`delete from public.camion_push_subs where endpoint = ${s.endpoint}`;
@@ -67,9 +66,11 @@ async function sendTo(userId: string | null) {
 }
 
 function parisNow() {
-  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(new Date());
-  return { hour: Number(p.find((x) => x.type === "hour")?.value), day: p.find((x) => x.type === "weekday")?.value };
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short", hourCycle: "h23" }).formatToParts(new Date());
+  const g = (t: string) => p.find((x) => x.type === t)?.value || "";
+  return { hhmm: g("hour") + ":" + g("minute"), date: g("year") + "-" + g("month") + "-" + g("day"), day: g("weekday") };
 }
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -84,17 +85,22 @@ Deno.serve(async (req) => {
       });
       const u = r.ok ? await r.json() : null;
       if (!u?.id) return json({ error: "non connecté" }, 401);
-      return json(await sendTo(u.id));
+      const subs = await sql`select endpoint, user_id::text as user_id, sub from public.camion_push_subs where user_id = ${u.id}`;
+      return json(await sendTo(subs as unknown as Sub[], null));
     }
 
     if (action === "cron" && req.method === "POST") {
       const cfg = await config();
       if (req.headers.get("x-cron-token") !== cfg.cron_token) return json({ error: "interdit" }, 403);
-      const { hour, day } = parisNow();
-      // deux horaires dans le cron (heure d'hiver / d'été) : on n'envoie qu'à 6h, heure de Paris, en semaine
-      const force = new URL(req.url).searchParams.get("force") === "1";
-      if (!force && (hour !== 6 || day === "Sat" || day === "Sun")) return json({ skipped: true });
-      return json(await sendTo(null));
+      // appelée toutes les 5 minutes : envoie à chaque téléphone dont l'heure choisie est arrivée
+      // (en semaine, au plus une fois par jour, et dans la demi-heure qui suit l'heure choisie)
+      const now = parisNow();
+      if (now.day === "Sat" || now.day === "Sun") return json({ skipped: "week-end" });
+      const all = await sql`select endpoint, user_id::text as user_id, sub, remind_at from public.camion_push_subs
+                            where last_sent is null or last_sent < ${now.date}::date`;
+      const nowMin = minutes(now.hhmm);
+      const due = all.filter((r) => { const d = nowMin - minutes(String(r.remind_at)); return d >= 0 && d < 30; });
+      return json(await sendTo(due as unknown as Sub[], now.date));
     }
     return json({ error: "action inconnue" }, 400);
   } catch (e) {

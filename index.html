@@ -62,6 +62,8 @@ li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
 .btn.ghost{background:var(--bg);color:var(--ink)}
 .field{display:block;margin-bottom:10px}
 .field input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px}
+.time{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin:0 0 14px;background:var(--bg);border-radius:12px;font-weight:600;font-size:15px}
+.time input{border:0;background:var(--card);border-radius:10px;padding:8px 10px;font-size:18px;font-weight:700;min-height:44px;font-variant-numeric:tabular-nums}
 .msg{font-size:14px;color:var(--red);margin:8px 0 0}
 .msg.ok{color:var(--grn)}
 
@@ -105,7 +107,8 @@ li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
 
   <section class="panel" id="notif" hidden>
     <h3>Rappel du matin</h3>
-    <p>Une notification à 6h45 du lundi au vendredi avec ce qui manque dans le camion.</p>
+    <p id="nDesc">Une notification du lundi au vendredi avec ce qui manque dans le camion.</p>
+    <label class="time" for="nTime"><span>Heure du rappel</span><input id="nTime" type="time" step="300" value="06:45"></label>
     <div class="row">
       <button class="btn" id="nOn">Activer le rappel</button>
       <button class="btn ghost" id="nTest" hidden>Envoyer un test</button>
@@ -295,6 +298,9 @@ $('logout').onclick=()=>{saveSession(null);render()};
 /* ---------- rappel du matin (notifications) ---------- */
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function b64(s){const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+const TIME_KEY='camion-heure';
+function getTime(){try{const t=localStorage.getItem(TIME_KEY);if(/^\d\d:\d\d$/.test(t||''))return t}catch(e){}return '06:45'}
+function setTimeLocal(t){try{localStorage.setItem(TIME_KEY,t)}catch(e){}$('nTime').value=t;$('nDesc').textContent='Une notification à '+t.replace(':','h')+' du lundi au vendredi avec ce qui manque dans le camion.'}
 function nMsg(t,ok){$('nMsg').textContent=t;$('nMsg').className='msg'+(ok?' ok':'')}
 async function currentSub(){if(!pushOk())return null;const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
 async function refreshNotifUi(){
@@ -302,7 +308,19 @@ async function refreshNotifUi(){
   const sub=await currentSub().catch(()=>null),on=!!sub&&Notification.permission==='granted';
   $('nOn').hidden=on;$('nTest').hidden=!on;$('nOff').hidden=!on;
   if(on&&!$('nMsg').textContent)nMsg('Rappel activé sur cet appareil.',true);
+  if(on&&session){try{const rows=await (await api('camion_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint)+'&select=remind_at')).json();if(rows[0]&&rows[0].remind_at)setTimeLocal(rows[0].remind_at)}catch(e){}}
 }
+$('nTime').addEventListener('change',async()=>{
+  const t=$('nTime').value;if(!/^\d\d:\d\d$/.test(t))return;
+  setTimeLocal(t);
+  if(!session)return;
+  try{
+    const sub=await currentSub();
+    if(!sub){nMsg('Heure enregistrée. Active le rappel pour la recevoir.',true);return}
+    await api('camion_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint),'PATCH',{remind_at:t,last_sent:null},{Prefer:'return=minimal'});
+    nMsg('Rappel réglé à '+t.replace(':','h')+', du lundi au vendredi.',true);
+  }catch(err){nMsg(niceErr(err.message))}
+});
 $('nOn').onclick=async()=>{
   nMsg('');$('nOn').disabled=true;
   try{
@@ -312,7 +330,7 @@ $('nOn').onclick=async()=>{
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(publicKey)});
-    await api('camion_push_subs?on_conflict=endpoint','POST',[{user_id:session.user.id,endpoint:sub.endpoint,sub:sub.toJSON()}],{Prefer:'resolution=merge-duplicates,return=minimal'});
+    await api('camion_push_subs?on_conflict=endpoint','POST',[{user_id:session.user.id,endpoint:sub.endpoint,sub:sub.toJSON(),remind_at:getTime()}],{Prefer:'resolution=merge-duplicates,return=minimal'});
     nMsg('Rappel activé. Appuie sur « Envoyer un test » pour vérifier.',true);
   }catch(err){nMsg(niceErr(err.message))}
   $('nOn').disabled=false;refreshNotifUi();
@@ -338,7 +356,7 @@ $('nOff').onclick=async()=>{
 };
 
 /* ---------- démarrage ---------- */
-lsLoad();loadSession();render();
+lsLoad();loadSession();setTimeLocal(getTime());render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(refreshNotifUi).catch(()=>{});
 if(session)syncNow();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
