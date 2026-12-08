@@ -35,14 +35,14 @@ create extension if not exists pg_net;
 select cron.unschedule(jobname) from cron.job where jobname in ('camion-rappel-hiver','camion-rappel-ete');
 select cron.schedule('camion-rappel-hiver', '45 5 * * 1-5', $$
   select net.http_post(
-    url := 'https://oazgpzpjdtpekgpyqtnr.supabase.co/functions/v1/camion-rappel?action=cron',
+    url := 'https://oazgpzpjdtpekgpyqtnr.supabase.co/functions/v1/Camion-rappel?action=cron',
     headers := jsonb_build_object('Content-Type','application/json','x-cron-token',(select cron_token from public.camion_push_config where id = 1)),
     body := '{}'::jsonb
   );
 $$);
 select cron.schedule('camion-rappel-ete', '45 4 * * 1-5', $$
   select net.http_post(
-    url := 'https://oazgpzpjdtpekgpyqtnr.supabase.co/functions/v1/camion-rappel?action=cron',
+    url := 'https://oazgpzpjdtpekgpyqtnr.supabase.co/functions/v1/Camion-rappel?action=cron',
     headers := jsonb_build_object('Content-Type','application/json','x-cron-token',(select cron_token from public.camion_push_config where id = 1)),
     body := '{}'::jsonb
   );

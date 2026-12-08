@@ -133,7 +133,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CFG=window.BUDGET_CONFIG||{};
 const COLL='camion',LS_KEY='camion-v1',SESS_KEY='mon-budget-session';
-const FN=(CFG.url||'')+'/functions/v1/camion-rappel';
+const FN=(CFG.url||'')+'/functions/v1/Camion-rappel';
 const SEED=[["Joint acrylique",6],["Bande cache jaune",2],["Bande cache verte",1],["Bande cache orange",2],["Bande cache rose",2],["Lame de cutter",1],["Papier à poncer 120",2],["Papier à poncer 150",0],["Papier à poncer 180",2],["Disque Girafe 120",5],["Disque Girafe 150",3],["Disque Girafe 180",7],["PQ",0],["Café",0],["Surteint",3],["Sac poubelle",1],["Sac aspirateur",1],["White spirit",1],["Halovelours blanc",3],["Halomat blanc",1],["Eliolaque blanc",1],["Impression porte blanc",1],
 ["Girafe",true],["Ponceuses à main",true],["Aspirateur",true],["Manche aspirateur",true],["Perche",true],["Bâton",true],["Phare",true],["Enrouleur",true],["Triplette",true],["Bâche tissu",true],["Fûts vides",true],["Enduit finition",true],["Enduit sim",true],["Escabeau",true],["Seau rouleau",true],["Caisse brosse",true],["Visseuse",false],["Embout visseuse",false],["Pelle",true]];
 
