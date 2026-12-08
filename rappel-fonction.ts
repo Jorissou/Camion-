@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
     if (action === "test" && req.method === "POST") {
       // vérifie qui appelle, avec la clé publique et le jeton envoyés par l'appli
       const r = await fetch(SUPA + "/auth/v1/user", {
-        headers: { apikey: req.headers.get("apikey") || "", Authorization: req.headers.get("authorization") || "" },
+        headers: { apikey: req.headers.get("apikey") || Deno.env.get("SUPABASE_ANON_KEY") || "", Authorization: req.headers.get("authorization") || "" },
       });
       const u = r.ok ? await r.json() : null;
       if (!u?.id) return json({ error: "non connecté" }, 401);
@@ -92,7 +92,8 @@ Deno.serve(async (req) => {
       if (req.headers.get("x-cron-token") !== cfg.cron_token) return json({ error: "interdit" }, 403);
       const { hour, day } = parisNow();
       // deux horaires dans le cron (heure d'hiver / d'été) : on n'envoie qu'à 6h, heure de Paris, en semaine
-      if (hour !== 6 || day === "Sat" || day === "Sun") return json({ skipped: true });
+      const force = new URL(req.url).searchParams.get("force") === "1";
+      if (!force && (hour !== 6 || day === "Sat" || day === "Sun")) return json({ skipped: true });
       return json(await sendTo(null));
     }
     return json({ error: "action inconnue" }, 400);
