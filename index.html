@@ -67,7 +67,8 @@ li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
 .days{display:flex;gap:6px;margin:0 0 14px}
 .days button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:700;font-size:14px;color:var(--mute)}
 .days button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
-.rep{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.colon{align-self:center;font-weight:700;color:var(--mute)}
+.rep{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .time select{border:0;background:var(--card);border-radius:10px;padding:8px 6px;font-size:15px;font-weight:600;min-height:44px}
 .msg{font-size:14px;color:var(--red);margin:8px 0 0}
 .msg.ok{color:var(--grn)}
@@ -113,7 +114,7 @@ li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
   <section class="panel" id="notif" hidden>
     <h3>Rappel</h3>
     <p id="nDesc">Une notification du lundi au vendredi avec ce qui manque dans le camion.</p>
-    <label class="time" for="nTime"><span>Heure</span><input id="nTime" type="time" step="300" value="06:45"></label>
+    <div class="time"><span>Heure</span><span class="rep"><select id="nH" aria-label="Heure"></select><b class="colon">h</b><select id="nM" aria-label="Minutes"></select></span></div>
     <div class="days" id="nDays" role="group" aria-label="Jours du rappel"></div>
     <div class="time"><span>Répéter</span>
       <span class="rep"><select id="nRep" aria-label="Nombre de rappels par jour"><option value="1">1 fois</option><option value="2">2 fois</option><option value="3">3 fois</option></select>
@@ -317,7 +318,8 @@ function daysText(d){
   if(!d.length)return 'aucun jour';return 'le '+[...d].sort().map(i=>DAYL[i-1]).join(', ');
 }
 function showPrefs(){
-  $('nTime').value=prefs.remind_at;$('nRep').value=String(prefs.repeat_count);$('nEvery').value=String(prefs.repeat_every);
+  if(!$('nH').options.length){$('nH').innerHTML=Array.from({length:24},(_,i)=>{const v=String(i).padStart(2,'0');return `<option value="${v}">${v}</option>`}).join('');$('nM').innerHTML=Array.from({length:12},(_,i)=>{const v=String(i*5).padStart(2,'0');return `<option value="${v}">${v}</option>`}).join('')}
+  const [hh,mm]=prefs.remind_at.split(':');$('nH').value=hh;$('nM').value=String(Math.floor(+mm/5)*5).padStart(2,'0');$('nRep').value=String(prefs.repeat_count);$('nEvery').value=String(prefs.repeat_every);
   $('nEvery').hidden=prefs.repeat_count<2;
   $('nDays').innerHTML=DAYN.map((l,i)=>`<button type="button" data-day="${i+1}" aria-pressed="${prefs.days.includes(i+1)}" aria-label="${DAYL[i]}">${l}</button>`).join('');
   const rep=prefs.repeat_count>1?`, ${prefs.repeat_count} fois (${$('nEvery').selectedOptions[0].textContent})`:'';
@@ -346,7 +348,7 @@ async function refreshNotifUi(){
   if(on&&!$('nMsg').textContent)nMsg('Rappel activé sur cet appareil.',true);
   if(on&&session){try{const rows=await (await api('camion_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint)+'&select=remind_at,days,repeat_count,repeat_every')).json();if(rows[0]){prefs={...prefs,...rows[0]};try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch(e){}showPrefs()}}catch(e){}}
 }
-$('nTime').addEventListener('change',()=>{const t=$('nTime').value;if(/^\d\d:\d\d$/.test(t)){prefs.remind_at=t;savePrefs()}});
+const onTime=()=>{prefs.remind_at=$('nH').value+':'+$('nM').value;savePrefs()};$('nH').addEventListener('change',onTime);$('nM').addEventListener('change',onTime);
 $('nDays').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;const d=+b.dataset.day;prefs.days=prefs.days.includes(d)?prefs.days.filter(x=>x!==d):[...prefs.days,d].sort();savePrefs()});
 $('nRep').addEventListener('change',()=>{prefs.repeat_count=+$('nRep').value;savePrefs()});
 $('nEvery').addEventListener('change',()=>{prefs.repeat_every=+$('nEvery').value;savePrefs()});
