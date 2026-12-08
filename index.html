@@ -67,6 +67,8 @@ li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
 .days{display:flex;gap:6px;margin:0 0 14px}
 .days button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:700;font-size:14px;color:var(--mute)}
 .days button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.custom{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--mute)}
+.custom input{width:72px;border:0;background:var(--card);border-radius:10px;padding:8px;font-size:16px;font-weight:700;min-height:44px;text-align:center;color:var(--ink)}
 .colon{align-self:center;font-weight:700;color:var(--mute)}
 .rep{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .time select{border:0;background:var(--card);border-radius:10px;padding:8px 6px;font-size:15px;font-weight:600;min-height:44px}
@@ -117,8 +119,9 @@ li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
     <div class="time"><span>Heure</span><span class="rep"><select id="nH" aria-label="Heure"></select><b class="colon">h</b><select id="nM" aria-label="Minutes"></select></span></div>
     <div class="days" id="nDays" role="group" aria-label="Jours du rappel"></div>
     <div class="time"><span>Répéter</span>
-      <span class="rep"><select id="nRep" aria-label="Nombre de rappels par jour"><option value="1">1 fois</option><option value="2">2 fois</option><option value="3">3 fois</option></select>
-      <select id="nEvery" aria-label="Écart entre les rappels"><option value="30">toutes les 30 min</option><option value="60">toutes les heures</option><option value="120">toutes les 2 h</option></select></span>
+      <span class="rep"><select id="nRep" aria-label="Nombre de rappels par jour"><option value="1">1 fois</option><option value="2">2 fois</option><option value="3">3 fois</option><option value="4">4 fois</option><option value="5">5 fois</option></select>
+      <select id="nEvery" aria-label="Écart entre les rappels"><option value="30">toutes les 30 min</option><option value="60">toutes les heures</option><option value="120">toutes les 2 h</option><option value="custom">Personnalisé…</option></select>
+      <span class="custom" id="nCustomWrap" hidden>toutes les <input id="nCustom" type="number" inputmode="numeric" min="5" max="240" step="5" value="15" aria-label="Minutes entre deux rappels"> min</span></span>
     </div>
     <div class="row">
       <button class="btn" id="nOn">Activer le rappel</button>
@@ -319,10 +322,11 @@ function daysText(d){
 }
 function showPrefs(){
   if(!$('nH').options.length){$('nH').innerHTML=Array.from({length:24},(_,i)=>{const v=String(i).padStart(2,'0');return `<option value="${v}">${v}</option>`}).join('');$('nM').innerHTML=Array.from({length:12},(_,i)=>{const v=String(i*5).padStart(2,'0');return `<option value="${v}">${v}</option>`}).join('')}
-  const [hh,mm]=prefs.remind_at.split(':');$('nH').value=hh;$('nM').value=String(Math.floor(+mm/5)*5).padStart(2,'0');$('nRep').value=String(prefs.repeat_count);$('nEvery').value=String(prefs.repeat_every);
-  $('nEvery').hidden=prefs.repeat_count<2;
+  const [hh,mm]=prefs.remind_at.split(':');$('nH').value=hh;$('nM').value=String(Math.floor(+mm/5)*5).padStart(2,'0');$('nRep').value=String(prefs.repeat_count);const preset=[30,60,120].includes(prefs.repeat_every);$('nEvery').value=preset?String(prefs.repeat_every):'custom';$('nCustom').value=String(prefs.repeat_every);
+  $('nEvery').hidden=prefs.repeat_count<2;$('nCustomWrap').hidden=prefs.repeat_count<2||preset;
   $('nDays').innerHTML=DAYN.map((l,i)=>`<button type="button" data-day="${i+1}" aria-pressed="${prefs.days.includes(i+1)}" aria-label="${DAYL[i]}">${l}</button>`).join('');
-  const rep=prefs.repeat_count>1?`, ${prefs.repeat_count} fois (${$('nEvery').selectedOptions[0].textContent})`:'';
+  const every=prefs.repeat_every%60===0?(prefs.repeat_every===60?'toutes les heures':`toutes les ${prefs.repeat_every/60} h`):`toutes les ${prefs.repeat_every} min`;
+  const rep=prefs.repeat_count>1?`, ${prefs.repeat_count} fois (${every})`:'';
   $('nDesc').textContent=prefs.days.length?`Rappel à ${prefs.remind_at.replace(':','h')} ${daysText(prefs.days)}${rep}, avec ce qui manque dans le camion.`:'Aucun jour coché : tu ne recevras pas de rappel.';
 }
 let prefT=null;
@@ -351,7 +355,14 @@ async function refreshNotifUi(){
 const onTime=()=>{prefs.remind_at=$('nH').value+':'+$('nM').value;savePrefs()};$('nH').addEventListener('change',onTime);$('nM').addEventListener('change',onTime);
 $('nDays').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;const d=+b.dataset.day;prefs.days=prefs.days.includes(d)?prefs.days.filter(x=>x!==d):[...prefs.days,d].sort();savePrefs()});
 $('nRep').addEventListener('change',()=>{prefs.repeat_count=+$('nRep').value;savePrefs()});
-$('nEvery').addEventListener('change',()=>{prefs.repeat_every=+$('nEvery').value;savePrefs()});
+$('nEvery').addEventListener('change',()=>{
+  if($('nEvery').value==='custom'){$('nCustomWrap').hidden=false;$('nCustom').focus();return}
+  prefs.repeat_every=+$('nEvery').value;savePrefs()});
+$('nCustom').addEventListener('change',()=>{
+  let v=Math.round((+$('nCustom').value||15)/5)*5;v=Math.min(240,Math.max(5,v));
+  prefs.repeat_every=v;savePrefs();
+  if([30,60,120].includes(v)){$('nEvery').value='custom';$('nCustomWrap').hidden=false}
+});
 $('nOn').onclick=async()=>{
   nMsg('');$('nOn').disabled=true;
   try{
