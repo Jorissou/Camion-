@@ -1,4 +1,4 @@
-// Fonction Supabase « Camion-rappel » : envoie la notification du matin, à l'heure choisie dans l'appli.
+// Fonction Supabase « Camion-rappel » : envoie le rappel aux jours, à l'heure et avec les répétitions choisis dans l'appli.
 // À coller dans Supabase > Edge Functions, puis désactiver « Verify JWT » dans ses réglages.
 // Aucune clé secrète ici : la fonction crée ses propres clés au premier usage
 // et les garde dans la table privée camion_push_config. Elle parle directement
@@ -36,26 +36,30 @@ async function message(userId: string) {
   const conso = items.filter((i) => i.cat !== "outil" && typeof i.qty === "number" && (i.qty as number) <= 0).map((i) => String(i.name));
   const outils = items.filter((i) => i.cat === "outil" && i.have === false).map((i) => String(i.name));
   const n = conso.length + outils.length;
-  if (!n) return { title: "Camion complet", body: "Rien ne manque dans le camion aujourd'hui." };
+  if (!n) return { n, title: "Camion complet", body: "Rien ne manque dans le camion aujourd'hui." };
   const parts: string[] = [];
   if (conso.length) parts.push("À racheter : " + conso.join(", "));
   if (outils.length) parts.push("Outils manquants : " + outils.join(", "));
-  return { title: n === 1 ? "1 chose manque dans le camion" : n + " choses manquent dans le camion", body: parts.join("\n") };
+  return { n, title: n === 1 ? "1 chose manque dans le camion" : n + " choses manquent dans le camion", body: parts.join("\n") };
 }
 
-type Sub = { endpoint: string; user_id: string; sub: unknown };
-async function sendTo(subs: Sub[], markSent: string | null) {
+type Sub = { endpoint: string; user_id: string; sub: unknown; k?: number };
+// k = numéro du rappel de la journée (0 = premier). Un rappel répété n'est envoyé que s'il manque encore quelque chose.
+async function sendTo(subs: Sub[], today: string | null) {
   const cfg = await config();
   webpush.setVapidDetails("https://jorissou.github.io/Camion-/", cfg.public_key, cfg.private_key);
-  const cache = new Map<string, { title: string; body: string }>();
+  const cache = new Map<string, { n: number; title: string; body: string }>();
   let sent = 0;
   const errors: string[] = [];
   for (const s of subs) {
     if (!cache.has(s.user_id)) cache.set(s.user_id, await message(s.user_id));
+    const msg = cache.get(s.user_id)!;
+    const mark = async () => { if (today) await sql`update public.camion_push_subs set last_sent = ${today}, sent_count = ${(s.k ?? 0) + 1} where endpoint = ${s.endpoint}`; };
+    if (today && (s.k ?? 0) > 0 && msg.n === 0) { await mark(); continue; }
     try {
-      await webpush.sendNotification(s.sub as any, JSON.stringify(cache.get(s.user_id)), { TTL: 6 * 3600 });
+      await webpush.sendNotification(s.sub as any, JSON.stringify({ title: msg.title, body: msg.body }), { TTL: 6 * 3600 });
       sent++;
-      if (markSent) await sql`update public.camion_push_subs set last_sent = ${markSent} where endpoint = ${s.endpoint}`;
+      await mark();
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;
       if (code === 404 || code === 410) await sql`delete from public.camion_push_subs where endpoint = ${s.endpoint}`;
@@ -92,14 +96,19 @@ Deno.serve(async (req) => {
     if (action === "cron" && req.method === "POST") {
       const cfg = await config();
       if (req.headers.get("x-cron-token") !== cfg.cron_token) return json({ error: "interdit" }, 403);
-      // appelée toutes les 5 minutes : envoie à chaque téléphone dont l'heure choisie est arrivée
-      // (en semaine, au plus une fois par jour, et dans la demi-heure qui suit l'heure choisie)
+      // appelée toutes les 5 minutes : pour chaque téléphone, regarde si un rappel est dû
+      // (jour coché, heure choisie, puis répétitions éventuelles), une seule fois par créneau
       const now = parisNow();
-      if (now.day === "Sat" || now.day === "Sun") return json({ skipped: "week-end" });
-      const all = await sql`select endpoint, user_id::text as user_id, sub, remind_at from public.camion_push_subs
-                            where last_sent is null or last_sent < ${now.date}::date`;
+      const iso = ({ Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 } as Record<string, number>)[now.day];
+      const all = await sql`select endpoint, user_id::text as user_id, sub, remind_at, days, repeat_count, repeat_every,
+                                   case when last_sent = ${now.date}::date then sent_count else 0 end as k
+                            from public.camion_push_subs where ${iso} = any(days)`;
       const nowMin = minutes(now.hhmm);
-      const due = all.filter((r) => { const d = nowMin - minutes(String(r.remind_at)); return d >= 0 && d < 30; });
+      const due = all.filter((r) => {
+        if (r.k >= r.repeat_count) return false;
+        const d = nowMin - (minutes(String(r.remind_at)) + r.k * r.repeat_every);
+        return d >= 0 && d < 30;
+      });
       return json(await sendTo(due as unknown as Sub[], now.date));
     }
     return json({ error: "action inconnue" }, 400);

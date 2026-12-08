@@ -64,6 +64,11 @@ li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
 .field input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px}
 .time{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin:0 0 14px;background:var(--bg);border-radius:12px;font-weight:600;font-size:15px}
 .time input{border:0;background:var(--card);border-radius:10px;padding:8px 10px;font-size:18px;font-weight:700;min-height:44px;font-variant-numeric:tabular-nums}
+.days{display:flex;gap:6px;margin:0 0 14px}
+.days button{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-weight:700;font-size:14px;color:var(--mute)}
+.days button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.rep{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.time select{border:0;background:var(--card);border-radius:10px;padding:8px 6px;font-size:15px;font-weight:600;min-height:44px}
 .msg{font-size:14px;color:var(--red);margin:8px 0 0}
 .msg.ok{color:var(--grn)}
 
@@ -106,9 +111,14 @@ li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
   <div id="list"></div>
 
   <section class="panel" id="notif" hidden>
-    <h3>Rappel du matin</h3>
+    <h3>Rappel</h3>
     <p id="nDesc">Une notification du lundi au vendredi avec ce qui manque dans le camion.</p>
-    <label class="time" for="nTime"><span>Heure du rappel</span><input id="nTime" type="time" step="300" value="06:45"></label>
+    <label class="time" for="nTime"><span>Heure</span><input id="nTime" type="time" step="300" value="06:45"></label>
+    <div class="days" id="nDays" role="group" aria-label="Jours du rappel"></div>
+    <div class="time"><span>Répéter</span>
+      <span class="rep"><select id="nRep" aria-label="Nombre de rappels par jour"><option value="1">1 fois</option><option value="2">2 fois</option><option value="3">3 fois</option></select>
+      <select id="nEvery" aria-label="Écart entre les rappels"><option value="30">toutes les 30 min</option><option value="60">toutes les heures</option><option value="120">toutes les 2 h</option></select></span>
+    </div>
     <div class="row">
       <button class="btn" id="nOn">Activer le rappel</button>
       <button class="btn ghost" id="nTest" hidden>Envoyer un test</button>
@@ -298,9 +308,35 @@ $('logout').onclick=()=>{saveSession(null);render()};
 /* ---------- rappel du matin (notifications) ---------- */
 const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 function b64(s){const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
-const TIME_KEY='camion-heure';
-function getTime(){try{const t=localStorage.getItem(TIME_KEY);if(/^\d\d:\d\d$/.test(t||''))return t}catch(e){}return '06:45'}
-function setTimeLocal(t){try{localStorage.setItem(TIME_KEY,t)}catch(e){}$('nTime').value=t;$('nDesc').textContent='Une notification à '+t.replace(':','h')+' du lundi au vendredi avec ce qui manque dans le camion.'}
+const PREF_KEY='camion-rappel-prefs',DAYN=['L','M','M','J','V','S','D'],DAYL=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
+let prefs={remind_at:'06:45',days:[1,2,3,4,5],repeat_count:1,repeat_every:60};
+try{const p=JSON.parse(localStorage.getItem(PREF_KEY)||'null');if(p)prefs={...prefs,...p}}catch(e){}
+function daysText(d){
+  const k=[...d].sort().join(',');
+  if(k==='1,2,3,4,5')return 'du lundi au vendredi';if(k==='1,2,3,4,5,6,7')return 'tous les jours';if(k==='1,2,3,4,5,6')return 'du lundi au samedi';
+  if(!d.length)return 'aucun jour';return 'le '+[...d].sort().map(i=>DAYL[i-1]).join(', ');
+}
+function showPrefs(){
+  $('nTime').value=prefs.remind_at;$('nRep').value=String(prefs.repeat_count);$('nEvery').value=String(prefs.repeat_every);
+  $('nEvery').hidden=prefs.repeat_count<2;
+  $('nDays').innerHTML=DAYN.map((l,i)=>`<button type="button" data-day="${i+1}" aria-pressed="${prefs.days.includes(i+1)}" aria-label="${DAYL[i]}">${l}</button>`).join('');
+  const rep=prefs.repeat_count>1?`, ${prefs.repeat_count} fois (${$('nEvery').selectedOptions[0].textContent})`:'';
+  $('nDesc').textContent=prefs.days.length?`Rappel à ${prefs.remind_at.replace(':','h')} ${daysText(prefs.days)}${rep}, avec ce qui manque dans le camion.`:'Aucun jour coché : tu ne recevras pas de rappel.';
+}
+let prefT=null;
+function savePrefs(){
+  try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch(e){}
+  showPrefs();clearTimeout(prefT);prefT=setTimeout(pushPrefs,600);
+}
+async function pushPrefs(){
+  if(!session)return;
+  try{
+    const sub=await currentSub();
+    if(!sub){nMsg('Réglages enregistrés. Active le rappel pour le recevoir.',true);return}
+    await api('camion_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint),'PATCH',{...prefs,last_sent:null,sent_count:0},{Prefer:'return=minimal'});
+    nMsg('Réglages du rappel enregistrés.',true);
+  }catch(err){nMsg(niceErr(err.message))}
+}
 function nMsg(t,ok){$('nMsg').textContent=t;$('nMsg').className='msg'+(ok?' ok':'')}
 async function currentSub(){if(!pushOk())return null;const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
 async function refreshNotifUi(){
@@ -308,19 +344,12 @@ async function refreshNotifUi(){
   const sub=await currentSub().catch(()=>null),on=!!sub&&Notification.permission==='granted';
   $('nOn').hidden=on;$('nTest').hidden=!on;$('nOff').hidden=!on;
   if(on&&!$('nMsg').textContent)nMsg('Rappel activé sur cet appareil.',true);
-  if(on&&session){try{const rows=await (await api('camion_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint)+'&select=remind_at')).json();if(rows[0]&&rows[0].remind_at)setTimeLocal(rows[0].remind_at)}catch(e){}}
+  if(on&&session){try{const rows=await (await api('camion_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint)+'&select=remind_at,days,repeat_count,repeat_every')).json();if(rows[0]){prefs={...prefs,...rows[0]};try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch(e){}showPrefs()}}catch(e){}}
 }
-$('nTime').addEventListener('change',async()=>{
-  const t=$('nTime').value;if(!/^\d\d:\d\d$/.test(t))return;
-  setTimeLocal(t);
-  if(!session)return;
-  try{
-    const sub=await currentSub();
-    if(!sub){nMsg('Heure enregistrée. Active le rappel pour la recevoir.',true);return}
-    await api('camion_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint),'PATCH',{remind_at:t,last_sent:null},{Prefer:'return=minimal'});
-    nMsg('Rappel réglé à '+t.replace(':','h')+', du lundi au vendredi.',true);
-  }catch(err){nMsg(niceErr(err.message))}
-});
+$('nTime').addEventListener('change',()=>{const t=$('nTime').value;if(/^\d\d:\d\d$/.test(t)){prefs.remind_at=t;savePrefs()}});
+$('nDays').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;const d=+b.dataset.day;prefs.days=prefs.days.includes(d)?prefs.days.filter(x=>x!==d):[...prefs.days,d].sort();savePrefs()});
+$('nRep').addEventListener('change',()=>{prefs.repeat_count=+$('nRep').value;savePrefs()});
+$('nEvery').addEventListener('change',()=>{prefs.repeat_every=+$('nEvery').value;savePrefs()});
 $('nOn').onclick=async()=>{
   nMsg('');$('nOn').disabled=true;
   try{
@@ -330,7 +359,7 @@ $('nOn').onclick=async()=>{
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(publicKey)});
-    await api('camion_push_subs?on_conflict=endpoint','POST',[{user_id:session.user.id,endpoint:sub.endpoint,sub:sub.toJSON(),remind_at:getTime()}],{Prefer:'resolution=merge-duplicates,return=minimal'});
+    await api('camion_push_subs?on_conflict=endpoint','POST',[{user_id:session.user.id,endpoint:sub.endpoint,sub:sub.toJSON(),...prefs}],{Prefer:'resolution=merge-duplicates,return=minimal'});
     nMsg('Rappel activé. Appuie sur « Envoyer un test » pour vérifier.',true);
   }catch(err){nMsg(niceErr(err.message))}
   $('nOn').disabled=false;refreshNotifUi();
@@ -356,7 +385,7 @@ $('nOff').onclick=async()=>{
 };
 
 /* ---------- démarrage ---------- */
-lsLoad();loadSession();setTimeLocal(getTime());render();
+lsLoad();loadSession();showPrefs();render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(refreshNotifUi).catch(()=>{});
 if(session)syncNow();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});

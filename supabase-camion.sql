@@ -10,6 +10,10 @@ create table if not exists public.camion_push_subs (
 );
 alter table public.camion_push_subs add column if not exists remind_at text not null default '06:45';
 alter table public.camion_push_subs add column if not exists last_sent date;
+alter table public.camion_push_subs add column if not exists days int[] not null default '{1,2,3,4,5}';
+alter table public.camion_push_subs add column if not exists repeat_count int not null default 1;
+alter table public.camion_push_subs add column if not exists repeat_every int not null default 60;
+alter table public.camion_push_subs add column if not exists sent_count int not null default 0;
 alter table public.camion_push_subs enable row level security;
 drop policy if exists "camion abonnements: lecture" on public.camion_push_subs;
 drop policy if exists "camion abonnements: ajout" on public.camion_push_subs;
@@ -32,7 +36,7 @@ alter table public.camion_push_config enable row level security;
 revoke all on public.camion_push_config from anon, authenticated;
 
 -- 3) Le réveil : toutes les 5 minutes, la fonction envoie le rappel aux téléphones
---    dont l'heure choisie dans l'appli est arrivée (du lundi au vendredi, une fois par jour)
+--    dont l'heure choisie dans l'appli est arrivée (jours cochés, avec les répétitions choisies)
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 select cron.unschedule(jobname) from cron.job where jobname in ('camion-rappel-hiver','camion-rappel-ete','camion-rappel');
