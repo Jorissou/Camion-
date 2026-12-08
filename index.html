@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#7F9C88">
+<title>Stock du camion</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#161615);--card:light-dark(#ffffff,#1f1e1c);--ink:light-dark(#2d2c29,#ebe9e3);--mute:light-dark(#8c8981,#9a978f);--line:light-dark(#ebe8e1,#2c2b28);--acc:light-dark(#7f9c88,#9db9a5);
+--red:light-dark(#c4806f,#dba193);--redbg:light-dark(#f8efeb,#2a211e);--grn:light-dark(#7f9c88,#9db9a5);--grnbg:light-dark(#f1f5f1,#1c241e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(18px + env(safe-area-inset-top)) 20px 12px;max-width:640px;margin:0 auto}
+h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.sum{margin:6px 0 16px;font-size:14px;color:var(--mute)}
+.sum b{color:var(--red);font-weight:600}.sum b.ok{color:var(--grn)}
+.bar{display:flex;align-items:center;gap:8px}
+.tabs{display:flex;gap:4px;flex:1}
+.tabs button{border:0;background:none;padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px;color:var(--mute);min-height:40px;transition:background .2s,color .2s}
+.tabs button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.link{border:0;background:none;color:var(--mute);font-weight:600;font-size:14px;padding:8px 6px;min-height:40px}
+
+main{padding:4px 16px 130px;max-width:640px;margin:0 auto}
+h2{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--mute);margin:22px 6px 8px;display:flex;justify-content:space-between}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+li{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;min-height:60px;border-top:1px solid var(--line);transition:background .25s}
+li:first-child{border-top:0}
+li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--line)}
+li.no{background:var(--redbg)}li.no::before{background:var(--red)}
+li.yes::before{background:var(--grn)}
+.nm{flex:1;font-weight:500;overflow-wrap:anywhere}
+.nm input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.qty{display:flex;align-items:center;gap:2px}
+.qty button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;font-size:18px;color:var(--mute);line-height:1}
+.qty button:active{background:var(--line)}
+.qty span{min-width:32px;text-align:center;font-weight:600;font-size:17px;font-variant-numeric:tabular-nums}
+li.no .qty span{color:var(--red)}
+.tog{min-height:36px;border-radius:999px;border:1px solid var(--line);background:none;font-weight:600;font-size:13px;padding:0 14px;white-space:nowrap;color:var(--mute)}
+li.yes .tog{color:var(--grn);border-color:transparent;background:var(--grnbg)}
+li.no .tog{color:var(--red);border-color:transparent;background:var(--card)}
+.del{min-height:36px;border-radius:999px;border:0;background:var(--redbg);padding:0 14px;font-size:13px;font-weight:600;color:var(--red)}
+.empty{padding:32px 16px;text-align:center;color:var(--mute);background:var(--card);border-radius:16px}
+
+.panel{background:var(--card);border-radius:16px;padding:18px 16px;margin-top:22px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.panel h3{margin:0 0 4px;font-size:16px;font-weight:700}
+.panel p{margin:0 0 12px;font-size:14px;color:var(--mute)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:600;padding:0 16px;min-height:44px}
+.btn.ghost{background:var(--bg);color:var(--ink)}
+.field{display:block;margin-bottom:10px}
+.field input{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:16px}
+.msg{font-size:14px;color:var(--red);margin:8px 0 0}
+.msg.ok{color:var(--grn)}
+
+.add{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:20px 16px calc(14px + env(safe-area-inset-bottom))}
+.add form{display:flex;gap:6px;max-width:608px;margin:0 auto;background:var(--card);border-radius:16px;padding:6px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.add input{flex:1;padding:8px 10px;border:0;background:none;font-size:16px;min-height:42px}
+.add input:focus-visible{outline:0}
+.add select{padding:0 6px;border:0;border-radius:10px;background:var(--bg);min-height:42px;font-size:14px;color:var(--mute)}
+.add button{border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:600;padding:0 16px;min-height:42px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:14px;display:none;gap:8px;align-items:center;z-index:9;max-width:92vw;font-size:14px}
+.toast button{border:0;background:none;color:var(--acc);font-weight:600;min-height:38px;padding:0 8px}
+@media(max-width:380px){.add select{max-width:104px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Stock du camion</h1>
+  <p class="sum" id="sum">Chargement…</p>
+  <div class="bar" id="bar">
+    <div class="tabs" role="group" aria-label="Affichage">
+      <button id="tAll" aria-pressed="true">Tout</button>
+      <button id="tMiss" aria-pressed="false">À racheter</button>
+    </div>
+    <button class="link" id="edit">Modifier</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="login" hidden>
+    <h3>Connexion</h3>
+    <p>Utilise le même compte que ton appli Budget pour retrouver ta liste sur tous tes appareils.</p>
+    <form id="loginF">
+      <label class="field"><input id="lEmail" type="email" autocomplete="email" placeholder="E-mail" required></label>
+      <label class="field"><input id="lPass" type="password" autocomplete="current-password" placeholder="Mot de passe" required></label>
+      <div class="row"><button class="btn" id="lBtn">Se connecter</button></div>
+      <p class="msg" id="lMsg"></p>
+    </form>
+  </section>
+
+  <div id="list"></div>
+
+  <section class="panel" id="notif" hidden>
+    <h3>Rappel du matin</h3>
+    <p>Une notification à 6h45 du lundi au vendredi avec ce qui manque dans le camion.</p>
+    <div class="row">
+      <button class="btn" id="nOn">Activer le rappel</button>
+      <button class="btn ghost" id="nTest" hidden>Envoyer un test</button>
+      <button class="btn ghost" id="nOff" hidden>Désactiver</button>
+    </div>
+    <p class="msg" id="nMsg"></p>
+  </section>
+
+  <section class="panel" id="account" hidden>
+    <p id="who"></p>
+    <div class="row"><button class="btn ghost" id="logout">Se déconnecter</button></div>
+  </section>
+</main>
+
+<div class="add" id="addBar" hidden><form id="addF">
+  <input id="addN" placeholder="Ajouter un article…" autocomplete="off" aria-label="Nom de l'article">
+  <select id="addC" aria-label="Catégorie"><option value="conso">Consommable</option><option value="outil">Outil</option></select>
+  <button>Ajouter</button>
+</form></div>
+<div class="toast" id="toast"><span id="tMsg"></span><button id="undo">Annuler</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CFG=window.BUDGET_CONFIG||{};
+const COLL='camion',LS_KEY='camion-v1',SESS_KEY='mon-budget-session';
+const FN=(CFG.url||'')+'/functions/v1/camion-rappel';
+const SEED=[["Joint acrylique",6],["Bande cache jaune",2],["Bande cache verte",1],["Bande cache orange",2],["Bande cache rose",2],["Lame de cutter",1],["Papier à poncer 120",2],["Papier à poncer 150",0],["Papier à poncer 180",2],["Disque Girafe 120",5],["Disque Girafe 150",3],["Disque Girafe 180",7],["PQ",0],["Café",0],["Surteint",3],["Sac poubelle",1],["Sac aspirateur",1],["White spirit",1],["Halovelours blanc",3],["Halomat blanc",1],["Eliolaque blanc",1],["Impression porte blanc",1],
+["Girafe",true],["Ponceuses à main",true],["Aspirateur",true],["Manche aspirateur",true],["Perche",true],["Bâton",true],["Phare",true],["Enrouleur",true],["Triplette",true],["Bâche tissu",true],["Fûts vides",true],["Enduit finition",true],["Enduit sim",true],["Escabeau",true],["Seau rouleau",true],["Caisse brosse",true],["Visseuse",false],["Embout visseuse",false],["Pelle",true]];
+
+let store={docs:{},pending:{},pulledOnce:false};
+let session=null,busy=false,timer=null,view=new URLSearchParams(location.search).get('vue')==='racheter'?'miss':'all',editing=false,lastDel=null,toastT=null;
+
+/* ---------- stockage local ---------- */
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS_KEY)||'null');if(o){store.docs=o.docs||{};store.pending=o.pending||{};store.pulledOnce=!!o.pulledOnce}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS_KEY,JSON.stringify(store))}catch(e){}}
+function loadSession(){try{session=JSON.parse(localStorage.getItem(SESS_KEY)||'null')}catch(e){session=null}}
+function saveSession(x){session=x;try{x?localStorage.setItem(SESS_KEY,JSON.stringify(x)):localStorage.removeItem(SESS_KEY)}catch(e){}}
+const now=()=>new Date().toISOString();
+function items(){
+  return Object.entries(store.docs).filter(([,d])=>d&&!d.deleted&&d.data).map(([id,d])=>({id,...d.data}))
+    .sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(String(b.name),'fr'));
+}
+function put(id,data){store.docs[id]={data,updated:now(),deleted:false};store.pending[id]=1;lsSave();render();schedule()}
+function del(id){store.docs[id]={data:null,updated:now(),deleted:true};store.pending[id]=1;lsSave();render();schedule()}
+
+/* ---------- Supabase (même compte et même table que Budget) ---------- */
+const cfgOk=()=>!!(CFG.url&&CFG.anonKey);
+function sessFrom(j){return {access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(j.expires_in||3600),user:{id:j.user&&j.user.id,email:j.user&&j.user.email}}}
+async function authCall(path,body){
+  const r=await fetch(CFG.url+'/auth/v1/'+path,{method:'POST',headers:{apikey:CFG.anonKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j;try{j=await r.json()}catch(e){throw new Error('Réponse inattendue du serveur')}
+  if(!r.ok)throw new Error(j.msg||j.error_description||j.message||j.error||'Erreur');return j;
+}
+async function fresh(){
+  if(!session)throw new Error('session');
+  if(session.expires_at-60>Date.now()/1000)return;
+  saveSession(sessFrom(await authCall('token?grant_type=refresh_token',{refresh_token:session.refresh_token})));
+}
+async function api(path,method,body,extra){
+  await fresh();
+  const go=()=>fetch(CFG.url+'/rest/v1/'+path,{method:method||'GET',headers:{apikey:CFG.anonKey,'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,...(extra||{})},body:body?JSON.stringify(body):undefined});
+  let r=await go();
+  if(r.status===401){saveSession(sessFrom(await authCall('token?grant_type=refresh_token',{refresh_token:session.refresh_token})));r=await go()}
+  if(!r.ok)throw new Error('Serveur '+r.status+' : '+(await r.text()).slice(0,140));
+  return r;
+}
+const ts=x=>{const t=Date.parse(x);return isNaN(t)?0:t};
+async function pull(){
+  const rows=await (await api('budget_docs?coll=eq.'+COLL+'&select=id,data,updated_at,deleted&limit=2000')).json();
+  const remote={};
+  for(const row of rows){
+    remote[row.id]=row;
+    if(store.pending[row.id])continue;
+    const cur=store.docs[row.id];
+    if(!cur||ts(row.updated_at)>ts(cur.updated))store.docs[row.id]={data:row.deleted?null:row.data,updated:row.updated_at,deleted:!!row.deleted};
+  }
+  for(const id of Object.keys(store.docs)){if(!store.pending[id]&&!remote[id])store.pending[id]=1}
+  if(!rows.length&&!Object.keys(store.docs).length&&!store.pulledOnce)seed();
+  store.pulledOnce=true;lsSave();
+}
+function seed(){
+  SEED.forEach(([name,v],i)=>{
+    const id=(typeof v==='boolean'?'o':'c')+String(i+1).padStart(2,'0');
+    store.docs[id]={data:typeof v==='boolean'?{name,cat:'outil',have:v,order:i+1}:{name,cat:'conso',qty:v,order:i+1},updated:now(),deleted:false};
+    store.pending[id]=1;
+  });
+}
+async function push(){
+  const ids=Object.keys(store.pending);if(!ids.length)return;
+  const uid=session.user.id,sent={};
+  const rows=ids.map(id=>{const d=store.docs[id];sent[id]=d.updated;return {user_id:uid,coll:COLL,id,data:d.data||{},updated_at:d.updated,deleted:!!d.deleted}});
+  await api('budget_docs?on_conflict=user_id,coll,id','POST',rows,{Prefer:'resolution=merge-duplicates,return=minimal'});
+  ids.forEach(id=>{if(store.docs[id]&&store.docs[id].updated===sent[id])delete store.pending[id]});
+  lsSave();
+}
+let syncErr='';
+async function syncNow(){
+  if(!cfgOk()||!session||busy)return;
+  if(navigator.onLine===false){syncErr='Hors connexion : tes changements seront envoyés plus tard.';render();return}
+  busy=true;
+  try{await pull();await push();syncErr=''}
+  catch(e){
+    let m=e&&e.message||'Erreur';
+    if(m==='session'||/refresh|token/i.test(m)){saveSession(null);m=''}
+    syncErr=m;
+  }
+  busy=false;render();
+  if(session&&!syncErr&&Object.keys(store.pending).length)schedule();
+}
+function schedule(){if(!session)return;clearTimeout(timer);timer=setTimeout(syncNow,800)}
+
+/* ---------- affichage ---------- */
+const missing=it=>it.cat==='outil'?it.have===false:(typeof it.qty==='number'&&it.qty<=0);
+const state=it=>it.cat==='outil'?(it.have?'yes':'no'):(typeof it.qty!=='number'?'':it.qty>0?'yes':'no');
+function render(){
+  const logged=!!session;
+  $('login').hidden=logged||!cfgOk();$('bar').hidden=!logged;$('addBar').hidden=!logged;$('notif').hidden=!logged;$('account').hidden=!logged;
+  if(!cfgOk()){$('sum').textContent='Réglages Supabase manquants dans config.js.';$('list').innerHTML='';return}
+  if(!logged){$('sum').textContent='Connecte-toi pour voir ta liste.';$('list').innerHTML='';return}
+  $('who').textContent='Connecté : '+(session.user.email||'');
+  const all=items(),miss=all.filter(missing);
+  if(!store.pulledOnce&&!all.length){$('sum').textContent=syncErr||'Chargement…';$('list').innerHTML='';return}
+  $('sum').innerHTML=(miss.length?`<b>${miss.length} à racheter</b> sur ${all.length} articles`:`<b class="ok">Rien ne manque</b> · ${all.length} articles`)+(syncErr?' · '+esc(syncErr):'');
+  $('tMiss').textContent=miss.length?`À racheter (${miss.length})`:'À racheter';
+  $('tAll').setAttribute('aria-pressed',view==='all');$('tMiss').setAttribute('aria-pressed',view==='miss');
+  const shown=view==='miss'?miss:all;
+  const sec=(cat,title)=>{const rows=shown.filter(i=>i.cat===cat);return rows.length?`<h2><span>${title}</span><span>${rows.length}</span></h2><ul>${rows.map(row).join('')}</ul>`:''};
+  let html=sec('conso','Consommables')+sec('outil','Outils');
+  if(!html)html=`<div class="empty">${view==='miss'?'Tout est dans le camion.':'La liste est vide. Ajoute un article en bas.'}</div>`;
+  const ae=document.activeElement,focusRen=ae&&ae.dataset&&ae.dataset.ren;
+  $('list').innerHTML=html;
+  if(focusRen){const el=$('list').querySelector(`[data-ren="${CSS.escape(focusRen)}"]`);if(el)el.focus()}
+}
+function row(i){
+  const id=esc(i.id);
+  const nm=editing?`<input data-ren="${id}" value="${esc(i.name)}" aria-label="Renommer">`:esc(i.name);
+  const ctl=editing?`<button class="del" data-del="${id}" aria-label="Supprimer ${esc(i.name)}">Suppr.</button>`:
+    i.cat==='outil'?`<button class="tog" data-tog="${id}">${i.have?'Dans le camion':'Manque'}</button>`:
+    `<div class="qty"><button data-dec="${id}" aria-label="Moins">−</button><span>${typeof i.qty==='number'?esc(i.qty):'–'}</span><button data-inc="${id}" aria-label="Plus">+</button></div>`;
+  return `<li class="${state(i)}"><div class="nm">${nm}</div>${ctl}</li>`;
+}
+function patch(id,data){const d=store.docs[id];if(!d||!d.data)return;put(id,{...d.data,...data})}
+function flash(msg,canUndo){
+  $('tMsg').textContent=msg;$('undo').style.display=canUndo?'':'none';
+  $('toast').style.display='flex';clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.display='none',5000);
+}
+
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  const cur=id=>store.docs[id]&&store.docs[id].data;
+  if(d.inc){const it=cur(d.inc);patch(d.inc,{qty:(typeof it.qty==='number'?it.qty:0)+1})}
+  else if(d.dec){const it=cur(d.dec);patch(d.dec,{qty:Math.max(0,(typeof it.qty==='number'?it.qty:0)-1)})}
+  else if(d.tog){const it=cur(d.tog);patch(d.tog,{have:!it.have})}
+  else if(d.del){const it=cur(d.del);lastDel={id:d.del,data:it};del(d.del);flash(`« ${it.name} » supprimé`,true)}
+});
+$('list').addEventListener('change',e=>{
+  const id=e.target.dataset.ren;if(!id)return;
+  const v=e.target.value.trim(),it=store.docs[id]&&store.docs[id].data;if(v&&it&&v!==it.name)patch(id,{name:v});
+});
+$('undo').onclick=()=>{if(!lastDel)return;put(lastDel.id,lastDel.data);lastDel=null;$('toast').style.display='none'};
+$('addF').addEventListener('submit',e=>{
+  e.preventDefault();const name=$('addN').value.trim();if(!name)return;
+  const cat=$('addC').value,id='i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const order=Math.max(0,...items().map(i=>i.order??0))+1;
+  put(id,cat==='outil'?{name,cat,have:true,order}:{name,cat,qty:0,order});
+  $('addN').value='';flash(`« ${name} » ajouté`);
+});
+$('tAll').onclick=()=>{view='all';render()};$('tMiss').onclick=()=>{view='miss';render()};
+$('edit').onclick=()=>{editing=!editing;$('edit').textContent=editing?'Terminé':'Modifier';render()};
+
+/* ---------- connexion ---------- */
+function niceErr(m){
+  if(/invalid login/i.test(m))return 'E-mail ou mot de passe incorrect.';
+  if(/failed to fetch|network/i.test(m))return 'Pas de connexion à Internet.';
+  return m;
+}
+$('loginF').addEventListener('submit',async e=>{
+  e.preventDefault();$('lMsg').textContent='';$('lBtn').disabled=true;
+  try{saveSession(sessFrom(await authCall('token?grant_type=password',{email:$('lEmail').value.trim(),password:$('lPass').value})));render();await syncNow();refreshNotifUi()}
+  catch(err){$('lMsg').textContent=niceErr(err.message)}
+  $('lBtn').disabled=false;
+});
+$('logout').onclick=()=>{saveSession(null);render()};
+
+/* ---------- rappel du matin (notifications) ---------- */
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function b64(s){const p='='.repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+function nMsg(t,ok){$('nMsg').textContent=t;$('nMsg').className='msg'+(ok?' ok':'')}
+async function currentSub(){if(!pushOk())return null;const reg=await navigator.serviceWorker.ready;return reg.pushManager.getSubscription()}
+async function refreshNotifUi(){
+  if(!pushOk()){$('nOn').hidden=true;nMsg('Ce navigateur ne gère pas les notifications. Installe l\'appli sur ton écran d\'accueil depuis Chrome.');return}
+  const sub=await currentSub().catch(()=>null),on=!!sub&&Notification.permission==='granted';
+  $('nOn').hidden=on;$('nTest').hidden=!on;$('nOff').hidden=!on;
+  if(on&&!$('nMsg').textContent)nMsg('Rappel activé sur cet appareil.',true);
+}
+$('nOn').onclick=async()=>{
+  nMsg('');$('nOn').disabled=true;
+  try{
+    if(await Notification.requestPermission()!=='granted')throw new Error('Les notifications sont bloquées. Autorise-les dans les réglages du téléphone pour cette appli.');
+    const kr=await fetch(FN+'?action=key');if(!kr.ok)throw new Error('Le service de rappel n\'est pas encore installé dans Supabase.');
+    const {publicKey}=await kr.json();
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(publicKey)});
+    await api('camion_push_subs?on_conflict=endpoint','POST',[{user_id:session.user.id,endpoint:sub.endpoint,sub:sub.toJSON()}],{Prefer:'resolution=merge-duplicates,return=minimal'});
+    nMsg('Rappel activé. Appuie sur « Envoyer un test » pour vérifier.',true);
+  }catch(err){nMsg(niceErr(err.message))}
+  $('nOn').disabled=false;refreshNotifUi();
+};
+$('nTest').onclick=async()=>{
+  nMsg('Envoi…',true);
+  try{
+    await fresh();
+    const r=await fetch(FN+'?action=test',{method:'POST',headers:{Authorization:'Bearer '+session.access_token}});
+    if(!r.ok)throw new Error('Le test n\'est pas parti ('+r.status+').');
+    nMsg('Test envoyé : la notification doit arriver dans quelques secondes.',true);
+  }catch(err){nMsg(niceErr(err.message))}
+};
+$('nOff').onclick=async()=>{
+  try{
+    const sub=await currentSub();
+    if(sub){await api('camion_push_subs?endpoint=eq.'+encodeURIComponent(sub.endpoint),'DELETE').catch(()=>{});await sub.unsubscribe()}
+    nMsg('Rappel désactivé sur cet appareil.',true);
+  }catch(err){nMsg(niceErr(err.message))}
+  refreshNotifUi();
+};
+
+/* ---------- démarrage ---------- */
+lsLoad();loadSession();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(refreshNotifUi).catch(()=>{});
+if(session)syncNow();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});
+window.addEventListener('online',syncNow);
+setInterval(()=>{if(!document.hidden)syncNow()},60000);
+}
+</script>
+</body>
+</html>
