@@ -307,7 +307,7 @@ $('nOn').onclick=async()=>{
   nMsg('');$('nOn').disabled=true;
   try{
     if(await Notification.requestPermission()!=='granted')throw new Error('Les notifications sont bloquées. Autorise-les dans les réglages du téléphone pour cette appli.');
-    const kr=await fetch(FN+'?action=key');if(!kr.ok)throw new Error('Le service de rappel n\'est pas encore installé dans Supabase.');
+    const kr=await fetch(FN+'?action=key');if(!kr.ok){const t=(await kr.text().catch(()=>'')).slice(0,160);throw new Error('Le service de rappel ne répond pas ('+kr.status+(t?' : '+t:'')+').')}
     const {publicKey}=await kr.json();
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
