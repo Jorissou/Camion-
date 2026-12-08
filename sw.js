@@ -1,5 +1,5 @@
-var CACHE='camion-v5';
-var FILES=['./','index.html','config.js','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png'];
+var CACHE='camion-v6';
+var FILES=['./','index.html','config.js','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png','badge.png'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES)}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('camion-')===0&&k!==CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){
@@ -11,7 +11,7 @@ self.addEventListener('fetch',function(e){
 // Notification du matin envoyée par Supabase
 self.addEventListener('push',function(e){
   var d={};try{d=e.data?e.data.json():{}}catch(x){d={body:e.data?e.data.text():''}}
-  e.waitUntil(self.registration.showNotification(d.title||'Stock du camion',{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',tag:'camion-rappel',renotify:true,data:{url:'./?vue=racheter'}}));
+  e.waitUntil(self.registration.showNotification(d.title||'Stock du camion',{body:d.body||'',icon:'icon-192.png',badge:'badge.png',tag:'camion-rappel',renotify:true,data:{url:'./?vue=racheter'}}));
 });
 self.addEventListener('notificationclick',function(e){
   e.notification.close();
